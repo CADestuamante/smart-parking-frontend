@@ -120,6 +120,16 @@ export async function createParkingLot(input: {
   return data
 }
 
+export async function getManageableLots(): Promise<ParkingLot[]> {
+  const { data } = await api.get<ParkingLot[]>('/parking/lots/manage')
+  return data
+}
+
+export async function reviewParkingLot(lotId: number, approved: boolean): Promise<ParkingLot> {
+  const { data } = await api.put<ParkingLot>(`/parking/lots/${lotId}/${approved ? 'approve' : 'reject'}`)
+  return data
+}
+
 export async function getParkingLots(district?: string): Promise<ParkingLot[]> {
   const { data } = await api.get<ParkingLot[]>('/parking/lots/', {
     params: district ? { district } : undefined,

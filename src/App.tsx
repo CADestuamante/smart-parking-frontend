@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createParkingLot, createReservation, getAdminDashboard, getManagerDashboard, getManagerReservations, getMyReservations, getParkingLots, login, logout, registerUser, type AdminDashboard, type ManagerDashboard, type ParkingLot, type Reservation, type User } from './api/client'
+import { createParkingLot, createReservation, getAdminDashboard, getManagerDashboard, getManagerReservations, getManageableLots, getMyReservations, getParkingLots, login, logout, registerUser, reviewParkingLot, type AdminDashboard, type ManagerDashboard, type ParkingLot, type Reservation, type User } from './api/client'
 import './App.css'
 
 function App() {
@@ -32,6 +32,8 @@ function App() {
   const [lotMessage, setLotMessage] = useState('')
   const [dashboard, setDashboard] = useState<ManagerDashboard | AdminDashboard | null>(null)
   const [managerReservations, setManagerReservations] = useState<Reservation[]>([])
+  const [reviewLots, setReviewLots] = useState<ParkingLot[]>([])
+  const [reviewMessage, setReviewMessage] = useState('')
 
   useEffect(() => {
     if (!user) return
@@ -51,7 +53,9 @@ function App() {
   useEffect(() => {
     if (!user || user.role === 'DRIVER') return
     if (user.role === 'ADMIN') {
-      getAdminDashboard().then(setDashboard).catch(() => setDashboard(null))
+      Promise.all([getAdminDashboard(), getManageableLots()])
+        .then(([summary, lots]) => { setDashboard(summary); setReviewLots(lots) })
+        .catch(() => setDashboard(null))
     } else {
       Promise.all([getManagerDashboard(), getManagerReservations()])
         .then(([summary, reservations]) => {
@@ -61,6 +65,16 @@ function App() {
         .catch(() => setDashboard(null))
     }
   }, [user, bookingSuccess])
+
+  async function reviewLot(lotId: number, approved: boolean) {
+    try {
+      await reviewParkingLot(lotId, approved)
+      setReviewLots((lots) => lots.filter((lot) => lot.id !== lotId))
+      setReviewMessage(approved ? 'Đã duyệt bãi thành công.' : 'Đã từ chối bãi.')
+    } catch {
+      setReviewMessage('Không thể cập nhật trạng thái bãi.')
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -161,6 +175,18 @@ function App() {
               <p className="dashboard-note">Đang chờ duyệt: {dashboard.pending_parking_lot_count} bãi · Người dùng: {dashboard.user_count}</p>
             )}
             {user.role === 'MANAGER' && <div className="manager-reservations"><h3>Xe và đơn tại bãi</h3>{managerReservations.length === 0 ? <p className="state-message">Chưa có reservation.</p> : managerReservations.slice(0, 5).map((reservation) => <div className="manager-row" key={reservation.id}><span>{reservation.license_plate}</span><span>{reservation.booking_type}</span><strong>{reservation.status}</strong></div>)}</div>}
+          </section>
+        )}
+        {user.role === 'ADMIN' && (
+          <section className="review-section">
+            <div className="section-heading"><div><p className="eyebrow">ADMIN REVIEW</p><h2>Bãi chờ duyệt</h2></div><span>{reviewLots.filter((lot) => lot.status === 'PENDING').length} bãi</span></div>
+            {reviewMessage && <p className="success-message">{reviewMessage}</p>}
+            {reviewLots.filter((lot) => lot.status === 'PENDING').map((lot) => (
+              <article className="review-row" key={lot.id}>
+                <div><strong>{lot.name}</strong><span>{lot.district} · {lot.address} · {lot.total_slots} chỗ</span></div>
+                <div className="review-actions"><button className="book-button" type="button" onClick={() => reviewLot(lot.id, true)}>Duyệt</button><button className="reject-button" type="button" onClick={() => reviewLot(lot.id, false)}>Từ chối</button></div>
+              </article>
+            ))}
           </section>
         )}
         {lotFormOpen && (
