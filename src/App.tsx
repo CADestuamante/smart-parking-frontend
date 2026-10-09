@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createReservation, getParkingLots, login, logout, type ParkingLot, type Reservation, type User } from './api/client'
+import { createReservation, getMyReservations, getParkingLots, login, logout, type ParkingLot, type Reservation, type User } from './api/client'
 import './App.css'
 
 function App() {
@@ -20,6 +20,7 @@ function App() {
   const [booking, setBooking] = useState(false)
   const [bookingError, setBookingError] = useState('')
   const [bookingSuccess, setBookingSuccess] = useState<Reservation | null>(null)
+  const [reservations, setReservations] = useState<Reservation[]>([])
 
   useEffect(() => {
     if (!user) return
@@ -30,6 +31,11 @@ function App() {
       .catch(() => setParkingError('Không thể tải danh sách bãi đỗ.'))
       .finally(() => setParkingLoading(false))
   }, [district, user])
+
+  useEffect(() => {
+    if (!user || user.role !== 'DRIVER') return
+    getMyReservations().then(setReservations).catch(() => setReservations([]))
+  }, [user, bookingSuccess])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -141,6 +147,35 @@ function App() {
             )
           })}
         </section>
+        {user.role === 'DRIVER' && (
+          <section className="history-section">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">YOUR BOOKINGS</p>
+                <h2>Lịch sử đặt chỗ</h2>
+              </div>
+              <span>{reservations.length} đơn</span>
+            </div>
+            {reservations.length === 0 ? (
+              <p className="state-message">Bạn chưa có đơn đặt chỗ nào.</p>
+            ) : (
+              <div className="history-list">
+                {reservations.map((reservation) => (
+                  <article className="history-row" key={reservation.id}>
+                    <div>
+                      <strong>Mã {reservation.booking_code}</strong>
+                      <span>{reservation.license_plate} · {reservation.guest_phone}</span>
+                    </div>
+                    <div className="history-status">
+                      <span className={`status-pill status-${reservation.status.toLowerCase()}`}>{reservation.status}</span>
+                      <span>{Number(reservation.total_price).toLocaleString('vi-VN')} đ</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         {bookingError && <p className="error-message page-error">{bookingError}</p>}
         {bookingSuccess && (
           <section className="booking-success">

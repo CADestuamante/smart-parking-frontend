@@ -92,6 +92,11 @@ export async function createReservation(input: {
   return data
 }
 
+export async function getMyReservations(): Promise<Reservation[]> {
+  const { data } = await api.get<Reservation[]>('/reservations/me')
+  return data
+}
+
 export function logout() {
   localStorage.removeItem('smart_parking_token')
 }
