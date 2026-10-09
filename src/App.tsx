@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createParkingLot, createReservation, getMyReservations, getParkingLots, login, logout, registerUser, type ParkingLot, type Reservation, type User } from './api/client'
+import { createParkingLot, createReservation, getAdminDashboard, getManagerDashboard, getManagerReservations, getMyReservations, getParkingLots, login, logout, registerUser, type AdminDashboard, type ManagerDashboard, type ParkingLot, type Reservation, type User } from './api/client'
 import './App.css'
 
 function App() {
@@ -30,6 +30,8 @@ function App() {
   const [lotDistrict, setLotDistrict] = useState('Hai Chau')
   const [lotSlots, setLotSlots] = useState('')
   const [lotMessage, setLotMessage] = useState('')
+  const [dashboard, setDashboard] = useState<ManagerDashboard | AdminDashboard | null>(null)
+  const [managerReservations, setManagerReservations] = useState<Reservation[]>([])
 
   useEffect(() => {
     if (!user) return
@@ -44,6 +46,20 @@ function App() {
   useEffect(() => {
     if (!user || user.role !== 'DRIVER') return
     getMyReservations().then(setReservations).catch(() => setReservations([]))
+  }, [user, bookingSuccess])
+
+  useEffect(() => {
+    if (!user || user.role === 'DRIVER') return
+    if (user.role === 'ADMIN') {
+      getAdminDashboard().then(setDashboard).catch(() => setDashboard(null))
+    } else {
+      Promise.all([getManagerDashboard(), getManagerReservations()])
+        .then(([summary, reservations]) => {
+          setDashboard(summary)
+          setManagerReservations(reservations)
+        })
+        .catch(() => setDashboard(null))
+    }
   }, [user, bookingSuccess])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -130,6 +146,23 @@ function App() {
           </div>
         </header>
         {lotMessage && <p className="success-message">{lotMessage}</p>}
+        {dashboard && (
+          <section className="role-dashboard">
+            <div className="section-heading">
+              <div><p className="eyebrow">{user.role === 'ADMIN' ? 'ADMIN OVERVIEW' : 'MY PARKING LOTS'}</p><h2>Tổng quan vận hành</h2></div>
+            </div>
+            <div className="metric-grid">
+              <div><strong>{dashboard.parking_lot_count}</strong><span>Bãi đã duyệt</span></div>
+              <div><strong>{dashboard.available_slots}</strong><span>Chỗ còn trống</span></div>
+              <div><strong>{dashboard.occupied_slots}</strong><span>Đang sử dụng</span></div>
+              <div><strong>{dashboard.completed_revenue.toLocaleString('vi-VN')} đ</strong><span>Doanh thu</span></div>
+            </div>
+            {user.role === 'ADMIN' && 'pending_parking_lot_count' in dashboard && (
+              <p className="dashboard-note">Đang chờ duyệt: {dashboard.pending_parking_lot_count} bãi · Người dùng: {dashboard.user_count}</p>
+            )}
+            {user.role === 'MANAGER' && <div className="manager-reservations"><h3>Xe và đơn tại bãi</h3>{managerReservations.length === 0 ? <p className="state-message">Chưa có reservation.</p> : managerReservations.slice(0, 5).map((reservation) => <div className="manager-row" key={reservation.id}><span>{reservation.license_plate}</span><span>{reservation.booking_type}</span><strong>{reservation.status}</strong></div>)}</div>}
+          </section>
+        )}
         {lotFormOpen && (
           <div className="modal-backdrop" role="presentation">
             <form className="booking-modal" onSubmit={submitLot}>

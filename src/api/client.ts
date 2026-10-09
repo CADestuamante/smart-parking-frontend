@@ -52,6 +52,29 @@ export type Reservation = {
   created_at: string
 }
 
+export type ManagerDashboard = {
+  parking_lot_count: number
+  total_slots: number
+  available_slots: number
+  occupied_slots: number
+  reservation_count: number
+  holding_count: number
+  checked_in_count: number
+  completed_count: number
+  expired_count: number
+  online_count: number
+  walk_in_count: number
+  completed_revenue: number
+}
+
+export type AdminDashboard = ManagerDashboard & {
+  pending_parking_lot_count: number
+  approved_parking_lot_count: number
+  rejected_parking_lot_count: number
+  user_count: number
+  manager_count: number
+}
+
 type LoginResponse = {
   access_token: string
   token_type: string
@@ -120,6 +143,21 @@ export async function createReservation(input: {
 
 export async function getMyReservations(): Promise<Reservation[]> {
   const { data } = await api.get<Reservation[]>('/reservations/me')
+  return data
+}
+
+export async function getManagerReservations(): Promise<Reservation[]> {
+  const { data } = await api.get<Reservation[]>('/reservations/manage')
+  return data
+}
+
+export async function getManagerDashboard(): Promise<ManagerDashboard> {
+  const { data } = await api.get<ManagerDashboard>('/reports/manager-dashboard')
+  return data
+}
+
+export async function getAdminDashboard(): Promise<AdminDashboard> {
+  const { data } = await api.get<AdminDashboard>('/reports/admin-dashboard')
   return data
 }
 
