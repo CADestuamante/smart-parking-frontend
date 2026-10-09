@@ -1,0 +1,101 @@
+#root { min-height: 100svh; }
+
+.login-layout {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+  background: #f3f6f1;
+}
+
+.login-intro {
+  padding: clamp(40px, 8vw, 120px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(145deg, #173d42 0%, #1f5b59 56%, #d6e5cb 56.2%, #edf3df 100%);
+  color: #f4f5e9;
+}
+
+.login-panel {
+  align-self: center;
+  width: min(440px, calc(100% - 48px));
+  margin: 48px auto;
+  padding: 44px;
+  background: #fffdf8;
+  box-shadow: 0 24px 60px rgba(24, 51, 58, 0.12);
+  border: 1px solid rgba(24, 51, 58, 0.08);
+}
+
+.brand-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #e4ef7b;
+  color: #173d42;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+}
+
+.eyebrow { margin: 24px 0 12px; font-size: 12px; font-weight: 700; letter-spacing: 2px; }
+.login-intro .eyebrow { color: #dce99a; }
+h1, h2 { margin: 0; font-family: 'Space Grotesk', sans-serif; line-height: 1.04; }
+h1 { max-width: 600px; font-size: clamp(48px, 7vw, 88px); }
+h2 { font-size: 38px; }
+.intro-copy { max-width: 450px; margin: 24px 0; color: #d9e9df; font-size: 18px; line-height: 1.6; }
+.city-line { display: flex; align-items: center; gap: 10px; margin-top: 28px; font-size: 13px; color: #e4efc9; }
+.signal-dot { width: 9px; height: 9px; background: #e4ef7b; border-radius: 50%; }
+.panel-copy, .signed-in-copy { color: #6d7c7d; line-height: 1.6; }
+form { margin-top: 30px; display: grid; gap: 18px; }
+label { display: grid; gap: 8px; color: #355258; font-size: 13px; font-weight: 700; }
+input { width: 100%; padding: 14px 15px; border: 1px solid #d7dfd8; background: #f7faf5; color: #18333a; outline: none; }
+input:focus { border-color: #317b70; box-shadow: 0 0 0 3px rgba(49, 123, 112, 0.12); }
+button { border: 0; cursor: pointer; }
+.primary-button, .secondary-button { padding: 15px 18px; font-weight: 700; transition: transform .2s, background .2s; }
+.primary-button { background: #183f43; color: #f5f5e7; }
+.primary-button:hover { background: #286b65; transform: translateY(-1px); }
+.primary-button:disabled { opacity: .6; cursor: wait; }
+.secondary-button { margin-top: 28px; background: #e4ef7b; color: #173d42; }
+.error-message { margin: 0; color: #b84343; font-size: 13px; }
+.signed-in { min-height: 100svh; display: grid; place-content: center; padding: 32px; text-align: center; background: #f3f6f1; }
+.signed-in .brand-mark { margin: 0 auto; }
+.signed-in h1 { font-size: clamp(42px, 7vw, 76px); }
+.profile-strip { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-top: 24px; padding: 16px 20px; background: #fffdf8; color: #607274; font-size: 14px; }
+.profile-strip strong { color: #286b65; }
+
+.parking-page { min-height: 100svh; padding: 28px clamp(24px, 6vw, 92px) 56px; background: #f3f6f1; }
+.app-header { display: flex; justify-content: space-between; align-items: center; gap: 24px; border-bottom: 1px solid #d9e2da; padding-bottom: 22px; }
+.brand-line { display: flex; align-items: center; gap: 12px; color: #183f43; font-family: 'Space Grotesk', sans-serif; font-size: 18px; }
+.brand-mark.small { width: 34px; height: 34px; font-size: 12px; }
+.app-header .eyebrow { margin: 12px 0 0; color: #6e8580; }
+.header-actions { display: flex; align-items: center; gap: 18px; color: #54706c; font-size: 13px; }
+.secondary-button.compact { margin-top: 0; padding: 10px 14px; }
+.parking-heading { display: flex; justify-content: space-between; align-items: end; gap: 32px; padding: 70px 0 42px; }
+.parking-heading h1 { color: #183f43; font-size: clamp(48px, 7vw, 82px); }
+.parking-heading .eyebrow { color: #286b65; }
+.district-filter { min-width: 230px; }
+select { width: 100%; margin-top: 8px; padding: 14px; border: 1px solid #cbd9d1; background: #fffdf8; color: #18333a; }
+.parking-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.parking-card { min-height: 230px; display: flex; flex-direction: column; padding: 24px; background: #fffdf8; border: 1px solid #dce5dd; transition: transform .2s, box-shadow .2s; }
+.parking-card:hover { transform: translateY(-3px); box-shadow: 0 16px 32px rgba(24, 51, 58, .1); }
+.card-topline { display: flex; justify-content: space-between; color: #6d8580; font-size: 12px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; }
+.available-dot { width: 9px; height: 9px; border-radius: 50%; background: #61a676; }
+.parking-card h2 { margin: 28px 0 8px; color: #183f43; font-size: 25px; }
+.lot-address { min-height: 42px; margin: 0; color: #71807d; font-size: 14px; line-height: 1.5; }
+.lot-meta { margin-top: 20px; color: #6d8580; font-size: 13px; }
+.lot-meta strong { color: #286b65; font-size: 24px; }
+.map-link { display: inline-flex; justify-content: space-between; margin-top: auto; padding-top: 18px; color: #286b65; font-size: 13px; font-weight: 700; text-decoration: none; border-top: 1px solid #e0e8e1; }
+.map-link:hover { color: #183f43; }
+.state-message { padding: 34px 0; color: #6d8580; }
+.page-footnote { margin-top: 38px; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .login-layout { grid-template-columns: 1fr; }
+  .login-intro { min-height: 48svh; padding: 40px 28px; }
+  .login-panel { margin: 0 auto 28px; padding: 32px 24px; }
+  h1 { font-size: 48px; }
+  .app-header, .parking-heading { align-items: flex-start; flex-direction: column; }
+  .parking-heading { padding: 46px 0 30px; }
+  .district-filter { width: 100%; }
+  .header-actions { width: 100%; justify-content: space-between; }
+}
