@@ -71,6 +71,32 @@ export async function login(email: string, password: string): Promise<User> {
   return profile.data
 }
 
+export async function registerUser(input: {
+  full_name: string
+  phone: string
+  email: string
+  password: string
+}, manager: boolean): Promise<User> {
+  const { data } = await api.post<User>(manager ? '/users/manager-register' : '/users/', {
+    ...input,
+    role: manager ? 'MANAGER' : 'DRIVER',
+  })
+  return data
+}
+
+export async function createParkingLot(input: {
+  name: string
+  address: string
+  district: string
+  total_slots: number
+}): Promise<ParkingLot> {
+  const { data } = await api.post<ParkingLot>('/parking/lots/', {
+    ...input,
+    available_slots: 0,
+  })
+  return data
+}
+
 export async function getParkingLots(district?: string): Promise<ParkingLot[]> {
   const { data } = await api.get<ParkingLot[]>('/parking/lots/', {
     params: district ? { district } : undefined,

@@ -57,6 +57,10 @@ button { border: 0; cursor: pointer; }
 .primary-button:disabled { opacity: .6; cursor: wait; }
 .secondary-button { margin-top: 28px; background: #e4ef7b; color: #173d42; }
 .error-message { margin: 0; color: #b84343; font-size: 13px; }
+.success-message { margin: 24px 0 0; padding: 14px 16px; background: #e4efcf; color: #3a743e; font-size: 14px; }
+.auth-tabs { display: flex; gap: 4px; margin: 24px 0; border-bottom: 1px solid #dce5dd; }
+.auth-tabs button { padding: 10px 12px; background: transparent; color: #71807d; font-size: 13px; font-weight: 700; }
+.auth-tabs button.active { color: #183f43; border-bottom: 2px solid #286b65; }
 .signed-in { min-height: 100svh; display: grid; place-content: center; padding: 32px; text-align: center; background: #f3f6f1; }
 .signed-in .brand-mark { margin: 0 auto; }
 .signed-in h1 { font-size: clamp(42px, 7vw, 76px); }

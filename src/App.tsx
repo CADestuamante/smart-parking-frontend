@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createReservation, getMyReservations, getParkingLots, login, logout, type ParkingLot, type Reservation, type User } from './api/client'
+import { createParkingLot, createReservation, getMyReservations, getParkingLots, login, logout, registerUser, type ParkingLot, type Reservation, type User } from './api/client'
 import './App.css'
 
 function App() {
@@ -8,6 +8,9 @@ function App() {
   const [user, setUser] = useState<User | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [authMode, setAuthMode] = useState<'login' | 'driver' | 'manager'>('login')
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
   const [district, setDistrict] = useState('')
   const [parkingLots, setParkingLots] = useState<ParkingLot[]>([])
   const [parkingLoading, setParkingLoading] = useState(false)
@@ -21,6 +24,12 @@ function App() {
   const [bookingError, setBookingError] = useState('')
   const [bookingSuccess, setBookingSuccess] = useState<Reservation | null>(null)
   const [reservations, setReservations] = useState<Reservation[]>([])
+  const [lotFormOpen, setLotFormOpen] = useState(false)
+  const [lotName, setLotName] = useState('')
+  const [lotAddress, setLotAddress] = useState('')
+  const [lotDistrict, setLotDistrict] = useState('Hai Chau')
+  const [lotSlots, setLotSlots] = useState('')
+  const [lotMessage, setLotMessage] = useState('')
 
   useEffect(() => {
     if (!user) return
@@ -42,11 +51,32 @@ function App() {
     setError('')
     setLoading(true)
     try {
-      setUser(await login(email, password))
+      if (authMode === 'login') {
+        setUser(await login(email, password))
+      } else {
+        await registerUser({ full_name: fullName, phone, email, password }, authMode === 'manager')
+        setAuthMode('login')
+        setError('Đăng ký thành công. Hãy đăng nhập để tiếp tục.')
+      }
     } catch {
       setError('Email hoặc mật khẩu không chính xác.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function submitLot(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setLotMessage('')
+    try {
+      await createParkingLot({ name: lotName, address: lotAddress, district: lotDistrict, total_slots: Number(lotSlots) })
+      setLotMessage('Đã gửi đăng ký bãi. Vui lòng chờ ADMIN duyệt.')
+      setLotFormOpen(false)
+      setLotName('')
+      setLotAddress('')
+      setLotSlots('')
+    } catch {
+      setLotMessage('Không thể gửi đăng ký bãi. Vui lòng kiểm tra thông tin.')
     }
   }
 
@@ -95,9 +125,23 @@ function App() {
           </div>
           <div className="header-actions">
             <span>{user.full_name} · {user.reputation_score} điểm</span>
+            {user.role === 'MANAGER' && <button className="book-button" type="button" onClick={() => setLotFormOpen(true)}>Đăng ký bãi</button>}
             <button className="secondary-button compact" type="button" onClick={handleLogout}>Đăng xuất</button>
           </div>
         </header>
+        {lotMessage && <p className="success-message">{lotMessage}</p>}
+        {lotFormOpen && (
+          <div className="modal-backdrop" role="presentation">
+            <form className="booking-modal" onSubmit={submitLot}>
+              <div className="modal-heading"><div><p className="eyebrow">PARKING REGISTRATION</p><h2>Đăng ký bãi mới</h2></div><button className="close-button" type="button" onClick={() => setLotFormOpen(false)} aria-label="Đóng">×</button></div>
+              <label>Tên bãi<input value={lotName} onChange={(event) => setLotName(event.target.value)} required /></label>
+              <label>Địa chỉ<input value={lotAddress} onChange={(event) => setLotAddress(event.target.value)} required /></label>
+              <label>Khu vực<select value={lotDistrict} onChange={(event) => setLotDistrict(event.target.value)}><option>Hai Chau</option><option>Thanh Khe</option><option>Son Tra</option><option>Ngu Hanh Son</option><option>Lien Chieu</option><option>Cam Le</option><option>Hoa Vang</option></select></label>
+              <label>Tổng số chỗ<input type="number" min="1" value={lotSlots} onChange={(event) => setLotSlots(event.target.value)} required /></label>
+              <button className="primary-button" type="submit">Gửi đăng ký</button>
+            </form>
+          </div>
+        )}
         <section className="parking-heading">
           <div>
             <p className="eyebrow">TÌM BÃI THEO KHU VỰC</p>
@@ -238,10 +282,15 @@ function App() {
       </section>
 
       <section className="login-panel">
-        <p className="eyebrow">WELCOME BACK</p>
-        <h2>Đăng nhập</h2>
-        <p className="panel-copy">Dùng email tài khoản của bạn để tiếp tục.</p>
+        <p className="eyebrow">SMART PARKING ACCOUNT</p>
+        <div className="auth-tabs"><button className={authMode === 'login' ? 'active' : ''} type="button" onClick={() => setAuthMode('login')}>Đăng nhập</button><button className={authMode === 'driver' ? 'active' : ''} type="button" onClick={() => setAuthMode('driver')}>Tài xế</button><button className={authMode === 'manager' ? 'active' : ''} type="button" onClick={() => setAuthMode('manager')}>Chủ bãi</button></div>
+        <h2>{authMode === 'login' ? 'Đăng nhập' : authMode === 'manager' ? 'Đăng ký chủ bãi' : 'Đăng ký tài xế'}</h2>
+        <p className="panel-copy">{authMode === 'login' ? 'Dùng email tài khoản của bạn để tiếp tục.' : 'Tạo tài khoản để bắt đầu sử dụng Smart Parking.'}</p>
         <form onSubmit={handleSubmit}>
+          {authMode !== 'login' && <>
+            <label>Họ và tên<input value={fullName} onChange={(event) => setFullName(event.target.value)} required /></label>
+            <label>Số điện thoại<input value={phone} onChange={(event) => setPhone(event.target.value)} required /></label>
+          </>}
           <label>
             Email
             <input
