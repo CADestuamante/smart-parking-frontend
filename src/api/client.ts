@@ -37,6 +37,21 @@ export type ParkingLot = {
   created_at: string
 }
 
+export type Reservation = {
+  id: number
+  parking_lot_id: number
+  user_id: number | null
+  start_time: string
+  end_time: string
+  booking_code: string
+  license_plate: string
+  guest_phone: string
+  booking_type: 'ONLINE' | 'WALK_IN'
+  status: 'HOLDING' | 'CHECKED_IN' | 'COMPLETED' | 'EXPIRED'
+  total_price: number
+  created_at: string
+}
+
 type LoginResponse = {
   access_token: string
   token_type: string
@@ -59,6 +74,20 @@ export async function login(email: string, password: string): Promise<User> {
 export async function getParkingLots(district?: string): Promise<ParkingLot[]> {
   const { data } = await api.get<ParkingLot[]>('/parking/lots/', {
     params: district ? { district } : undefined,
+  })
+  return data
+}
+
+export async function createReservation(input: {
+  parking_lot_id: number
+  start_time: string
+  end_time: string
+  license_plate: string
+  guest_phone: string
+}): Promise<Reservation> {
+  const { data } = await api.post<Reservation>('/reservations/', {
+    ...input,
+    booking_type: 'ONLINE',
   })
   return data
 }

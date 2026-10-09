@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getParkingLots, login, logout, type ParkingLot, type User } from './api/client'
+import { createReservation, getParkingLots, login, logout, type ParkingLot, type Reservation, type User } from './api/client'
 import './App.css'
 
 function App() {
@@ -12,6 +12,14 @@ function App() {
   const [parkingLots, setParkingLots] = useState<ParkingLot[]>([])
   const [parkingLoading, setParkingLoading] = useState(false)
   const [parkingError, setParkingError] = useState('')
+  const [selectedLot, setSelectedLot] = useState<ParkingLot | null>(null)
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
+  const [licensePlate, setLicensePlate] = useState('')
+  const [guestPhone, setGuestPhone] = useState(user?.phone ?? '')
+  const [booking, setBooking] = useState(false)
+  const [bookingError, setBookingError] = useState('')
+  const [bookingSuccess, setBookingSuccess] = useState<Reservation | null>(null)
 
   useEffect(() => {
     if (!user) return
@@ -40,6 +48,35 @@ function App() {
     logout()
     setUser(null)
     setPassword('')
+  }
+
+  function openBooking(lot: ParkingLot) {
+    setSelectedLot(lot)
+    setBookingError('')
+    setBookingSuccess(null)
+    setGuestPhone(user?.phone ?? '')
+  }
+
+  async function submitBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedLot) return
+    setBookingError('')
+    setBooking(true)
+    try {
+      const result = await createReservation({
+        parking_lot_id: selectedLot.id,
+        start_time: new Date(startTime).toISOString(),
+        end_time: new Date(endTime).toISOString(),
+        license_plate: licensePlate,
+        guest_phone: guestPhone,
+      })
+      setBookingSuccess(result)
+      setSelectedLot(null)
+    } catch {
+      setBookingError('Không thể đặt chỗ. Kiểm tra điểm uy tín, thời gian và số chỗ trống.')
+    } finally {
+      setBooking(false)
+    }
   }
 
   if (user) {
@@ -92,13 +129,59 @@ function App() {
                 <div className="lot-meta">
                   <strong>{lot.available_slots}</strong> / {lot.total_slots} chỗ trống
                 </div>
-                <a className="map-link" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">
-                  Mở Google Maps <span aria-hidden="true">↗</span>
-                </a>
+                <div className="card-actions">
+                  <a className="map-link" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">
+                    Mở Google Maps <span aria-hidden="true">↗</span>
+                  </a>
+                  {user.role === 'DRIVER' && lot.available_slots > 0 && (
+                    <button className="book-button" type="button" onClick={() => openBooking(lot)}>Đặt chỗ</button>
+                  )}
+                </div>
               </article>
             )
           })}
         </section>
+        {bookingError && <p className="error-message page-error">{bookingError}</p>}
+        {bookingSuccess && (
+          <section className="booking-success">
+            <p className="eyebrow">ĐẶT CHỖ THÀNH CÔNG</p>
+            <h2>Mã của bạn: {bookingSuccess.booking_code}</h2>
+            <p>Hệ thống đã gửi mã đặt chỗ vào email tài khoản.</p>
+          </section>
+        )}
+        {selectedLot && (
+          <div className="modal-backdrop" role="presentation">
+            <form className="booking-modal" onSubmit={submitBooking}>
+              <div className="modal-heading">
+                <div>
+                  <p className="eyebrow">ONLINE BOOKING</p>
+                  <h2>{selectedLot.name}</h2>
+                </div>
+                <button className="close-button" type="button" onClick={() => setSelectedLot(null)} aria-label="Đóng">×</button>
+              </div>
+              <label>
+                Bắt đầu
+                <input type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} required />
+              </label>
+              <label>
+                Kết thúc
+                <input type="datetime-local" value={endTime} onChange={(event) => setEndTime(event.target.value)} required />
+              </label>
+              <label>
+                Biển số xe
+                <input value={licensePlate} onChange={(event) => setLicensePlate(event.target.value)} placeholder="30A-12345" required />
+              </label>
+              <label>
+                Số điện thoại check-in
+                <input value={guestPhone} onChange={(event) => setGuestPhone(event.target.value)} placeholder="0900000000" required />
+              </label>
+              <p className="booking-note">Chỗ được giữ trong 15 phút. Mã đặt chỗ sẽ gửi qua email.</p>
+              <button className="primary-button" type="submit" disabled={booking}>
+                {booking ? 'Đang đặt chỗ...' : 'Xác nhận đặt chỗ'}
+              </button>
+            </form>
+          </div>
+        )}
         <p className="signed-in-copy page-footnote">Đã đăng nhập với vai trò {user.role}.</p>
       </main>
     )

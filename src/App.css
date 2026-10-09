@@ -86,7 +86,21 @@ select { width: 100%; margin-top: 8px; padding: 14px; border: 1px solid #cbd9d1;
 .lot-meta strong { color: #286b65; font-size: 24px; }
 .map-link { display: inline-flex; justify-content: space-between; margin-top: auto; padding-top: 18px; color: #286b65; font-size: 13px; font-weight: 700; text-decoration: none; border-top: 1px solid #e0e8e1; }
 .map-link:hover { color: #183f43; }
+.card-actions { display: flex; align-items: center; gap: 14px; margin-top: auto; padding-top: 18px; border-top: 1px solid #e0e8e1; }
+.card-actions .map-link { flex: 1; margin: 0; padding: 0; border: 0; }
+.book-button { padding: 9px 12px; background: #e4ef7b; color: #173d42; font-size: 12px; font-weight: 700; }
 .state-message { padding: 34px 0; color: #6d8580; }
+.page-error { margin-top: 24px; }
+.booking-success { margin-top: 28px; padding: 28px; background: #e4efcf; color: #183f43; }
+.booking-success .eyebrow { margin-top: 0; color: #286b65; }
+.booking-success h2 { font-size: 30px; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: rgba(24, 51, 58, .48); }
+.booking-modal { width: min(480px, 100%); max-height: calc(100svh - 48px); overflow: auto; display: grid; gap: 16px; margin: 0; padding: 30px; background: #fffdf8; box-shadow: 0 24px 70px rgba(0,0,0,.22); }
+.modal-heading { display: flex; justify-content: space-between; align-items: start; gap: 20px; }
+.modal-heading .eyebrow { margin-top: 0; color: #286b65; }
+.modal-heading h2 { font-size: 28px; }
+.close-button { padding: 0 8px; background: transparent; color: #607274; font-size: 28px; line-height: 1; }
+.booking-note { margin: 0; color: #6d8580; font-size: 13px; line-height: 1.5; }
 .page-footnote { margin-top: 38px; font-size: 13px; }
 
 @media (max-width: 760px) {
