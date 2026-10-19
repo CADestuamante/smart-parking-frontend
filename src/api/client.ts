@@ -19,6 +19,7 @@ export type User = {
   email: string
   phone: string | null
   role: 'ADMIN' | 'MANAGER' | 'DRIVER'
+  is_active: boolean
   reputation_score: number
   created_at: string
 }
@@ -50,6 +51,19 @@ export type Reservation = {
   status: 'HOLDING' | 'CHECKED_IN' | 'COMPLETED' | 'EXPIRED'
   total_price: number
   created_at: string
+}
+
+export type Payment = {
+  id: number
+  reservation_id: number
+  amount: number
+  payment_method: 'CASH' | 'BANK_TRANSFER'
+  status: string
+  confirmed_at: string
+}
+
+export type CheckoutQuote = {
+  amount: number
 }
 
 export type ManagerDashboard = {
@@ -112,6 +126,8 @@ export async function createParkingLot(input: {
   address: string
   district: string
   total_slots: number
+  latitude: number
+  longitude: number
 }): Promise<ParkingLot> {
   const { data } = await api.post<ParkingLot>('/parking/lots/', {
     ...input,
@@ -122,6 +138,37 @@ export async function createParkingLot(input: {
 
 export async function getManageableLots(): Promise<ParkingLot[]> {
   const { data } = await api.get<ParkingLot[]>('/parking/lots/manage')
+  return data
+}
+
+export async function updateParkingLot(lot: ParkingLot): Promise<ParkingLot> {
+  const { data } = await api.put<ParkingLot>(`/parking/lots/${lot.id}`, lot)
+  return data
+}
+
+export async function deleteParkingLot(lotId: number): Promise<void> {
+  await api.delete(`/parking/lots/${lotId}`)
+}
+
+export async function getAdminDrivers(): Promise<User[]> {
+  const { data } = await api.get<User[]>('/users/', { params: { role: 'DRIVER' } })
+  return data
+}
+
+export async function updateAdminDriver(
+  userId: number,
+  input: Pick<User, 'full_name' | 'email' | 'phone'>,
+): Promise<User> {
+  const { data } = await api.patch<User>(`/users/drivers/${userId}`, input)
+  return data
+}
+
+export async function deleteAdminDriver(userId: number): Promise<void> {
+  await api.delete(`/users/drivers/${userId}`)
+}
+
+export async function setAdminDriverActive(userId: number, isActive: boolean): Promise<User> {
+  const { data } = await api.patch<User>(`/users/drivers/${userId}/status`, { is_active: isActive })
   return data
 }
 
@@ -139,8 +186,6 @@ export async function getParkingLots(district?: string): Promise<ParkingLot[]> {
 
 export async function createReservation(input: {
   parking_lot_id: number
-  start_time: string
-  end_time: string
   license_plate: string
   guest_phone: string
 }): Promise<Reservation> {
@@ -148,6 +193,50 @@ export async function createReservation(input: {
     ...input,
     booking_type: 'ONLINE',
   })
+  return data
+}
+
+export async function createWalkInReservation(input: {
+  parking_lot_id: number
+  license_plate: string
+  guest_phone?: string
+}): Promise<Reservation> {
+  const { data } = await api.post<Reservation>('/reservations/walk-in', input)
+  return data
+}
+
+export async function gateCheckInReservation(input: {
+  booking_code: string
+  guest_phone: string
+  license_plate: string
+}): Promise<Reservation> {
+  const { data } = await api.post<Reservation>('/reservations/gate-check-in', input)
+  return data
+}
+
+export async function managerCheckInReservation(reservationId: number): Promise<Reservation> {
+  const { data } = await api.put<Reservation>(`/reservations/${reservationId}/check-in`)
+  return data
+}
+
+export async function checkoutReservation(
+  reservationId: number,
+  input: {
+    payment_method: 'CASH' | 'BANK_TRANSFER'
+    amount: number
+  },
+): Promise<Reservation> {
+  const { data } = await api.put<Reservation>(`/reservations/${reservationId}/check-out`, input)
+  return data
+}
+
+export async function getCheckoutQuote(reservationId: number): Promise<CheckoutQuote> {
+  const { data } = await api.get<CheckoutQuote>(`/reservations/${reservationId}/checkout-quote`)
+  return data
+}
+
+export async function getReservationPayment(reservationId: number): Promise<Payment> {
+  const { data } = await api.get<Payment>(`/reservations/${reservationId}/payment`)
   return data
 }
 

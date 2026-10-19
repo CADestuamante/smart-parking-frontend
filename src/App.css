@@ -114,6 +114,20 @@ select { width: 100%; margin-top: 8px; padding: 14px; border: 1px solid #cbd9d1;
 .review-row span { margin-top: 5px; color: #71807d; font-size: 13px; }
 .review-actions { display: flex; gap: 8px; }
 .reject-button { padding: 9px 12px; background: #f6dddd; color: #984242; font-size: 12px; font-weight: 700; }
+.manager-ops { margin-top: 42px; }
+.manager-op-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.panel-box { display: grid; gap: 14px; padding: 22px; background: #fffdf8; border: 1px solid #dce5dd; }
+.panel-box h3 { margin: 0; color: #183f43; font-family: 'Space Grotesk', sans-serif; }
+.manager-table { display: grid; gap: 8px; margin-top: 20px; }
+.manager-row { display: grid; grid-template-columns: 1fr 1.2fr 1fr 1.2fr 1.8fr; align-items: center; gap: 10px; padding: 14px 16px; background: #fffdf8; border: 1px solid #dce5dd; }
+.manager-head { font-size: 12px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: #6d8580; }
+.manager-data { color: #52706a; font-size: 13px; }
+.manager-action-stack { display: flex; flex-wrap: wrap; gap: 8px; }
+.mini-button { padding: 8px 10px; background: #e4ef7b; color: #173d42; font-size: 11px; font-weight: 700; }
+.mini-button.secondary { background: #dfe5e0; color: #183f43; }
+.payment-panel { margin-top: 20px; padding: 18px 20px; background: #edf3df; border: 1px solid #d4e2d6; color: #183f43; }
+.payment-panel h3 { margin: 0 0 12px; font-family: 'Space Grotesk', sans-serif; }
+.payment-panel p { margin: 6px 0; }
 .section-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 18px; }
 .section-heading .eyebrow { margin: 0 0 8px; color: #286b65; }
 .section-heading h2 { color: #183f43; }
@@ -154,3 +168,13 @@ select { width: 100%; margin-top: 8px; padding: 14px; border: 1px solid #cbd9d1;
   .metric-grid { grid-template-columns: repeat(2, 1fr); }
   .review-row, .review-actions { align-items: flex-start; flex-direction: column; }
 }
+
+.map-section { margin-bottom: 28px; }
+.map-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: #54706c; font-size: 13px; }
+.map-view { width: 100%; height: 420px; border: 1px solid #dce5dd; z-index: 0; }
+.map-picker { height: 260px; cursor: crosshair; }
+.picker-label { color: #355258; font-size: 13px; font-weight: 700; }
+.picker-hint { color: #6d8580; font-size: 12px; }
+.location-picker { display: grid; gap: 8px; }
+.lot-marker { width: 20px; height: 20px; background: #e11d48; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); }
+.primary-button:disabled { opacity: .6; cursor: not-allowed; }

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { createParkingLot, createReservation, getAdminDashboard, getManagerDashboard, getManagerReservations, getManageableLots, getMyReservations, getParkingLots, login, logout, registerUser, reviewParkingLot, type AdminDashboard, type ManagerDashboard, type ParkingLot, type Reservation, type User } from './api/client'
+import api, { checkoutReservation, createParkingLot, createReservation, createWalkInReservation, deleteAdminDriver, deleteParkingLot, gateCheckInReservation, getAdminDashboard, getAdminDrivers, getCheckoutQuote, getManagerDashboard, getManagerReservations, getManageableLots, getMyReservations, getParkingLots, getReservationPayment, login, logout, managerCheckInReservation, registerUser, reviewParkingLot, setAdminDriverActive, updateAdminDriver, updateParkingLot, type AdminDashboard, type ManagerDashboard, type ParkingLot, type Payment, type Reservation, type User } from './api/client'
 import './App.css'
+import { LocationPicker, ParkingMap } from './components/DaNangMap'
+import type { LatLngTuple } from 'leaflet'
 
 function App() {
   const [email, setEmail] = useState('')
@@ -16,8 +18,6 @@ function App() {
   const [parkingLoading, setParkingLoading] = useState(false)
   const [parkingError, setParkingError] = useState('')
   const [selectedLot, setSelectedLot] = useState<ParkingLot | null>(null)
-  const [startTime, setStartTime] = useState('')
-  const [endTime, setEndTime] = useState('')
   const [licensePlate, setLicensePlate] = useState('')
   const [guestPhone, setGuestPhone] = useState(user?.phone ?? '')
   const [booking, setBooking] = useState(false)
@@ -29,14 +29,52 @@ function App() {
   const [lotAddress, setLotAddress] = useState('')
   const [lotDistrict, setLotDistrict] = useState('Hai Chau')
   const [lotSlots, setLotSlots] = useState('')
+  const [lotPosition, setLotPosition] = useState<LatLngTuple | null>(null)
   const [lotMessage, setLotMessage] = useState('')
   const [dashboard, setDashboard] = useState<ManagerDashboard | AdminDashboard | null>(null)
+  const [adminLots, setAdminLots] = useState<ParkingLot[]>([])
+  const [adminDrivers, setAdminDrivers] = useState<User[]>([])
+  const [adminMessage, setAdminMessage] = useState('')
+  const [editingAdminLot, setEditingAdminLot] = useState<ParkingLot | null>(null)
+  const [editingDriver, setEditingDriver] = useState<User | null>(null)
   const [managerReservations, setManagerReservations] = useState<Reservation[]>([])
+  const [managerLots, setManagerLots] = useState<ParkingLot[]>([])
+  const [walkInLotId, setWalkInLotId] = useState('')
+  const [walkInLicense, setWalkInLicense] = useState('')
+  const [walkInPhone, setWalkInPhone] = useState('')
+  const [gateCode, setGateCode] = useState('')
+  const [gateGuestPhone, setGateGuestPhone] = useState('')
+  const [gateLicense, setGateLicense] = useState('')
+  const [managerMessage, setManagerMessage] = useState('')
+  const [checkoutReservationId, setCheckoutReservationId] = useState<number | null>(null)
+  const [checkoutMethod, setCheckoutMethod] = useState<'CASH' | 'BANK_TRANSFER'>('CASH')
+  const [checkoutQuote, setCheckoutQuote] = useState<number | null>(null)
+  const [paymentDetails, setPaymentDetails] = useState<Payment | null>(null)
   const [reviewLots, setReviewLots] = useState<ParkingLot[]>([])
   const [reviewMessage, setReviewMessage] = useState('')
+  const [authReady, setAuthReady] = useState(false)
 
   useEffect(() => {
-    if (!user) return
+    const token = localStorage.getItem('smart_parking_token')
+    if (!token) {
+      setAuthReady(true)
+      return
+    }
+
+    api.get<User>('/users/me')
+      .then((response) => {
+        setUser(response.data)
+      })
+      .catch(() => {
+        logout()
+      })
+      .finally(() => {
+        setAuthReady(true)
+      })
+  }, [])
+
+  useEffect(() => {
+    if (!user || user.role !== 'DRIVER') return
     setParkingLoading(true)
     setParkingError('')
     getParkingLots(district)
@@ -53,26 +91,101 @@ function App() {
   useEffect(() => {
     if (!user || user.role === 'DRIVER') return
     if (user.role === 'ADMIN') {
-      Promise.all([getAdminDashboard(), getManageableLots()])
-        .then(([summary, lots]) => { setDashboard(summary); setReviewLots(lots) })
-        .catch(() => setDashboard(null))
-    } else {
-      Promise.all([getManagerDashboard(), getManagerReservations()])
-        .then(([summary, reservations]) => {
+      Promise.all([getAdminDashboard(), getManageableLots(), getAdminDrivers()])
+        .then(([summary, lots, drivers]) => {
           setDashboard(summary)
-          setManagerReservations(reservations)
+          setReviewLots(lots)
+          setAdminLots(lots)
+          setAdminDrivers(drivers)
         })
         .catch(() => setDashboard(null))
+    } else {
+      Promise.all([getManagerDashboard(), getManagerReservations(), getManageableLots()])
+        .then(([summary, reservations, lots]) => {
+          setDashboard(summary)
+          setManagerReservations(reservations)
+          setManagerLots(lots)
+        })
+        .catch(() => {
+          setDashboard(null)
+          setManagerReservations([])
+          setManagerLots([])
+        })
     }
   }, [user, bookingSuccess])
 
   async function reviewLot(lotId: number, approved: boolean) {
     try {
-      await reviewParkingLot(lotId, approved)
+      const updatedLot = await reviewParkingLot(lotId, approved)
       setReviewLots((lots) => lots.filter((lot) => lot.id !== lotId))
+      setAdminLots((lots) => lots.map((lot) => lot.id === lotId ? updatedLot : lot))
       setReviewMessage(approved ? 'Đã duyệt bãi thành công.' : 'Đã từ chối bãi.')
     } catch {
       setReviewMessage('Không thể cập nhật trạng thái bãi.')
+    }
+  }
+
+  async function saveAdminLot(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingAdminLot) return
+    try {
+      const updatedLot = await updateParkingLot(editingAdminLot)
+      setAdminLots((lots) => lots.map((lot) => lot.id === updatedLot.id ? updatedLot : lot))
+      setReviewLots((lots) => lots.map((lot) => lot.id === updatedLot.id ? updatedLot : lot))
+      setEditingAdminLot(null)
+      setAdminMessage('Đã cập nhật bãi xe.')
+    } catch {
+      setAdminMessage('Không thể cập nhật bãi xe. Hãy kiểm tra dữ liệu và số chỗ đang sử dụng.')
+    }
+  }
+
+  async function removeAdminLot(lot: ParkingLot) {
+    if (!window.confirm(`Xóa bãi "${lot.name}"? Bãi có lịch sử đặt chỗ sẽ không thể xóa.`)) return
+    try {
+      await deleteParkingLot(lot.id)
+      setAdminLots((lots) => lots.filter((item) => item.id !== lot.id))
+      setReviewLots((lots) => lots.filter((item) => item.id !== lot.id))
+      setAdminMessage('Đã xóa bãi xe.')
+    } catch {
+      setAdminMessage('Không thể xóa bãi có lịch sử đặt chỗ.')
+    }
+  }
+
+  async function saveAdminDriver(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingDriver) return
+    try {
+      const updatedDriver = await updateAdminDriver(editingDriver.id, {
+        full_name: editingDriver.full_name,
+        email: editingDriver.email,
+        phone: editingDriver.phone,
+      })
+      setAdminDrivers((drivers) => drivers.map((driver) => driver.id === updatedDriver.id ? updatedDriver : driver))
+      setEditingDriver(null)
+      setAdminMessage('Đã cập nhật thông tin tài xế.')
+    } catch {
+      setAdminMessage('Không thể cập nhật. Email hoặc số điện thoại có thể đã được sử dụng.')
+    }
+  }
+
+  async function removeAdminDriver(driver: User) {
+    if (!window.confirm(`Xóa tài xế "${driver.full_name}"? Tài xế có lịch sử sẽ không thể xóa.`)) return
+    try {
+      await deleteAdminDriver(driver.id)
+      setAdminDrivers((drivers) => drivers.filter((item) => item.id !== driver.id))
+      setAdminMessage('Đã xóa tài khoản tài xế.')
+    } catch {
+      setAdminMessage('Không thể xóa tài xế có lịch sử đặt chỗ hoặc thao tác.')
+    }
+  }
+
+  async function toggleAdminDriver(driver: User) {
+    try {
+      const updatedDriver = await setAdminDriverActive(driver.id, !driver.is_active)
+      setAdminDrivers((drivers) => drivers.map((item) => item.id === updatedDriver.id ? updatedDriver : item))
+      setAdminMessage(updatedDriver.is_active ? 'Đã mở khóa tài khoản tài xế.' : 'Đã khóa tài khoản tài xế.')
+    } catch {
+      setAdminMessage('Không thể thay đổi trạng thái tài khoản tài xế.')
     }
   }
 
@@ -97,14 +210,16 @@ function App() {
 
   async function submitLot(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!lotPosition) return
     setLotMessage('')
     try {
-      await createParkingLot({ name: lotName, address: lotAddress, district: lotDistrict, total_slots: Number(lotSlots) })
+      await createParkingLot({ name: lotName, address: lotAddress, district: lotDistrict, total_slots: Number(lotSlots), latitude: lotPosition[0], longitude: lotPosition[1] })
       setLotMessage('Đã gửi đăng ký bãi. Vui lòng chờ ADMIN duyệt.')
       setLotFormOpen(false)
       setLotName('')
       setLotAddress('')
       setLotSlots('')
+      setLotPosition(null)
     } catch {
       setLotMessage('Không thể gửi đăng ký bãi. Vui lòng kiểm tra thông tin.')
     }
@@ -131,8 +246,6 @@ function App() {
     try {
       const result = await createReservation({
         parking_lot_id: selectedLot.id,
-        start_time: new Date(startTime).toISOString(),
-        end_time: new Date(endTime).toISOString(),
         license_plate: licensePlate,
         guest_phone: guestPhone,
       })
@@ -143,6 +256,120 @@ function App() {
     } finally {
       setBooking(false)
     }
+  }
+
+  async function submitWalkInReservation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setManagerMessage('')
+    try {
+      await createWalkInReservation({
+        parking_lot_id: Number(walkInLotId),
+        license_plate: walkInLicense,
+        guest_phone: walkInPhone || undefined,
+      })
+      setManagerMessage('Đã tạo đơn walk-in thành công.')
+      setWalkInLotId('')
+      setWalkInLicense('')
+      setWalkInPhone('')
+      setBookingSuccess(null)
+      if (user?.role === 'MANAGER') {
+        const [summary, reservations, lots] = await Promise.all([getManagerDashboard(), getManagerReservations(), getManageableLots()])
+        setDashboard(summary)
+        setManagerReservations(reservations)
+        setManagerLots(lots)
+      }
+    } catch {
+      setManagerMessage('Không thể tạo đơn walk-in. Vui lòng kiểm tra thông tin.')
+    }
+  }
+
+  async function submitGateCheckIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setManagerMessage('')
+    try {
+      await gateCheckInReservation({
+        booking_code: gateCode,
+        guest_phone: gateGuestPhone,
+        license_plate: gateLicense,
+      })
+      setManagerMessage('Xe đã check-in thành công qua cổng.')
+      setGateCode('')
+      setGateGuestPhone('')
+      setGateLicense('')
+      const [summary, reservations, lots] = await Promise.all([getManagerDashboard(), getManagerReservations(), getManageableLots()])
+      setDashboard(summary)
+      setManagerReservations(reservations)
+      setManagerLots(lots)
+    } catch {
+      setManagerMessage('Không thể check-in qua cổng. Vui lòng kiểm tra mã đặt chỗ và thông tin xe.')
+    }
+  }
+
+  async function handleManagerCheckIn(reservationId: number) {
+    try {
+      await managerCheckInReservation(reservationId)
+      setManagerMessage('Đã check-in đơn thành công.')
+      const [summary, reservations, lots] = await Promise.all([getManagerDashboard(), getManagerReservations(), getManageableLots()])
+      setDashboard(summary)
+      setManagerReservations(reservations)
+      setManagerLots(lots)
+    } catch {
+      setManagerMessage('Không thể check-in đơn này.')
+    }
+  }
+
+  async function submitCheckout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (checkoutReservationId === null || checkoutQuote === null) return
+    try {
+      await checkoutReservation(checkoutReservationId, {
+        payment_method: checkoutMethod,
+        amount: checkoutQuote,
+      })
+      setManagerMessage('Thanh toán và checkout thành công.')
+      setCheckoutReservationId(null)
+      setCheckoutQuote(null)
+      const [summary, reservations, lots] = await Promise.all([getManagerDashboard(), getManagerReservations(), getManageableLots()])
+      setDashboard(summary)
+      setManagerReservations(reservations)
+      setManagerLots(lots)
+    } catch {
+      setManagerMessage('Không thể hoàn tất checkout. Hãy đóng và mở lại thanh toán để tải báo giá mới.')
+    }
+  }
+
+  async function openCheckout(reservationId: number) {
+    setCheckoutReservationId(reservationId)
+    setCheckoutQuote(null)
+    try {
+      const quote = await getCheckoutQuote(reservationId)
+      setCheckoutQuote(quote.amount)
+    } catch {
+      setCheckoutReservationId(null)
+      setManagerMessage('Không thể tính tiền cho đơn này.')
+    }
+  }
+
+  async function viewPayment(reservationId: number) {
+    try {
+      const payment = await getReservationPayment(reservationId)
+      setPaymentDetails(payment)
+    } catch {
+      setPaymentDetails(null)
+      setManagerMessage('Chưa có thông tin thanh toán cho đơn này.')
+    }
+  }
+
+  if (!authReady) {
+    return (
+      <main className="login-layout">
+        <section className="login-intro">
+          <div className="brand-mark">SP</div>
+          <p className="eyebrow">DA NANG · SMART PARKING</p>
+          <h1>Đang kiểm tra đăng nhập...</h1>
+        </section>
+      </main>
+    )
   }
 
   if (user) {
@@ -160,7 +387,7 @@ function App() {
           </div>
         </header>
         {lotMessage && <p className="success-message">{lotMessage}</p>}
-        {dashboard && (
+        {user.role !== 'DRIVER' && dashboard && (
           <section className="role-dashboard">
             <div className="section-heading">
               <div><p className="eyebrow">{user.role === 'ADMIN' ? 'ADMIN OVERVIEW' : 'MY PARKING LOTS'}</p><h2>Tổng quan vận hành</h2></div>
@@ -177,6 +404,97 @@ function App() {
             {user.role === 'MANAGER' && <div className="manager-reservations"><h3>Xe và đơn tại bãi</h3>{managerReservations.length === 0 ? <p className="state-message">Chưa có reservation.</p> : managerReservations.slice(0, 5).map((reservation) => <div className="manager-row" key={reservation.id}><span>{reservation.license_plate}</span><span>{reservation.booking_type}</span><strong>{reservation.status}</strong></div>)}</div>}
           </section>
         )}
+        {user.role === 'MANAGER' && (
+          <section className="manager-ops">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">MANAGER OPERATIONS</p>
+                <h2>Quản lý bãi</h2>
+              </div>
+            </div>
+            {managerMessage && <p className="success-message">{managerMessage}</p>}
+            <div className="manager-op-grid">
+              <form className="panel-box" onSubmit={submitWalkInReservation}>
+                <h3>Xe vào bãi (Walk-in)</h3>
+                <label>
+                  Bãi đỗ
+                  <select value={walkInLotId} onChange={(event) => setWalkInLotId(event.target.value)} required>
+                    <option value="">Chọn bãi của bạn</option>
+                    {managerLots.map((lot) => (
+                      <option key={lot.id} value={lot.id}>{lot.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Biển số xe
+                  <input value={walkInLicense} onChange={(event) => setWalkInLicense(event.target.value)} required />
+                </label>
+                <label>
+                  Số điện thoại khách
+                  <input value={walkInPhone} onChange={(event) => setWalkInPhone(event.target.value)} placeholder="0900000000" />
+                </label>
+                <button className="primary-button" type="submit">Tạo đơn walk-in</button>
+              </form>
+
+              <form className="panel-box" onSubmit={submitGateCheckIn}>
+                <h3>Check-in qua cổng</h3>
+                <label>
+                  Mã đặt chỗ
+                  <input value={gateCode} onChange={(event) => setGateCode(event.target.value.toUpperCase())} maxLength={4} required />
+                </label>
+                <label>
+                  Số điện thoại
+                  <input value={gateGuestPhone} onChange={(event) => setGateGuestPhone(event.target.value)} required />
+                </label>
+                <label>
+                  Biển số xe
+                  <input value={gateLicense} onChange={(event) => setGateLicense(event.target.value)} required />
+                </label>
+                <button className="primary-button" type="submit">Check-in</button>
+              </form>
+            </div>
+
+            <div className="manager-table">
+              <div className="manager-row manager-head">
+                <span>Mã</span>
+                <span>Biển số</span>
+                <span>Trạng thái</span>
+                <span>Khách</span>
+                <span>Hành động</span>
+              </div>
+              {managerReservations.length === 0 ? (
+                <p className="state-message">Chưa có đơn nào trong bãi của bạn.</p>
+              ) : (
+                managerReservations.map((reservation) => (
+                  <div className="manager-row manager-data" key={reservation.id}>
+                    <span>{reservation.booking_code}</span>
+                    <span>{reservation.license_plate}</span>
+                    <span className={`status-pill status-${reservation.status.toLowerCase()}`}>{reservation.status}</span>
+                    <span>{reservation.guest_phone}</span>
+                    <div className="manager-action-stack">
+                      {reservation.status === 'HOLDING' && (
+                        <button className="mini-button" type="button" onClick={() => handleManagerCheckIn(reservation.id)}>Check-in</button>
+                      )}
+                      {reservation.status === 'CHECKED_IN' && (
+                        <button className="mini-button" type="button" onClick={() => openCheckout(reservation.id)}>Thanh toán</button>
+                      )}
+                      <button className="mini-button secondary" type="button" onClick={() => viewPayment(reservation.id)}>Xem thanh toán</button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {paymentDetails && (
+              <div className="payment-panel">
+                <h3>Thanh toán</h3>
+                <p>Số tiền: {Number(paymentDetails.amount).toLocaleString('vi-VN')} đ</p>
+                <p>Phương thức: {paymentDetails.payment_method}</p>
+              </div>
+            )}
+          </section>
+        )}
+
         {user.role === 'ADMIN' && (
           <section className="review-section">
             <div className="section-heading"><div><p className="eyebrow">ADMIN REVIEW</p><h2>Bãi chờ duyệt</h2></div><span>{reviewLots.filter((lot) => lot.status === 'PENDING').length} bãi</span></div>
@@ -189,6 +507,78 @@ function App() {
             ))}
           </section>
         )}
+        {user.role === 'ADMIN' && (
+          <section className="review-section">
+            <div className="section-heading">
+              <div><p className="eyebrow">ADMIN MANAGEMENT</p><h2>Quản lý bãi xe</h2></div>
+              <span>{adminLots.length} bãi</span>
+            </div>
+            {adminMessage && <p className="success-message">{adminMessage}</p>}
+            {adminLots.length === 0 ? (
+              <p className="state-message">Chưa có bãi xe.</p>
+            ) : adminLots.map((lot) => (
+              <article className="review-row" key={lot.id}>
+                <div>
+                  <strong>{lot.name}</strong>
+                  <span>{lot.district} · {lot.address} · {lot.available_slots}/{lot.total_slots} chỗ · {lot.status}</span>
+                </div>
+                <div className="review-actions">
+                  <button className="mini-button" type="button" onClick={() => setEditingAdminLot({ ...lot })}>Sửa</button>
+                  <button className="reject-button" type="button" onClick={() => removeAdminLot(lot)}>Xóa</button>
+                </div>
+              </article>
+            ))}
+
+            <div className="section-heading admin-subheading">
+              <div><p className="eyebrow">DRIVER ACCOUNTS</p><h2>Quản lý tài xế</h2></div>
+              <span>{adminDrivers.length} tài xế</span>
+            </div>
+            {adminDrivers.length === 0 ? (
+              <p className="state-message">Chưa có tài khoản tài xế.</p>
+            ) : adminDrivers.map((driver) => (
+              <article className="review-row" key={driver.id}>
+                <div>
+                  <strong>{driver.full_name}</strong>
+                  <span>{driver.email} · {driver.phone ?? 'Chưa có số điện thoại'} · {driver.reputation_score} điểm · {driver.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span>
+                </div>
+                <div className="review-actions">
+                  <button className="mini-button" type="button" onClick={() => setEditingDriver({ ...driver })}>Sửa</button>
+                  <button className={driver.is_active ? 'reject-button' : 'mini-button'} type="button" onClick={() => toggleAdminDriver(driver)}>{driver.is_active ? 'Khóa tài khoản' : 'Mở khóa'}</button>
+                  <button className="reject-button" type="button" onClick={() => removeAdminDriver(driver)}>Xóa</button>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+        {editingAdminLot && (
+          <div className="modal-backdrop" role="presentation">
+            <form className="booking-modal" onSubmit={saveAdminLot}>
+              <div className="modal-heading">
+                <div><p className="eyebrow">EDIT PARKING LOT</p><h2>Sửa thông tin bãi</h2></div>
+                <button className="close-button" type="button" onClick={() => setEditingAdminLot(null)} aria-label="Đóng">×</button>
+              </div>
+              <label>Tên bãi<input value={editingAdminLot.name} onChange={(event) => setEditingAdminLot((lot) => lot ? { ...lot, name: event.target.value } : lot)} required /></label>
+              <label>Địa chỉ<input value={editingAdminLot.address} onChange={(event) => setEditingAdminLot((lot) => lot ? { ...lot, address: event.target.value } : lot)} required /></label>
+              <label>Khu vực<input value={editingAdminLot.district ?? ''} onChange={(event) => setEditingAdminLot((lot) => lot ? { ...lot, district: event.target.value } : lot)} required /></label>
+              <label>Tổng số chỗ<input type="number" min="0" value={editingAdminLot.total_slots} onChange={(event) => setEditingAdminLot((lot) => lot ? { ...lot, total_slots: Number(event.target.value) } : lot)} required /></label>
+              <button className="primary-button" type="submit">Lưu thay đổi</button>
+            </form>
+          </div>
+        )}
+        {editingDriver && (
+          <div className="modal-backdrop" role="presentation">
+            <form className="booking-modal" onSubmit={saveAdminDriver}>
+              <div className="modal-heading">
+                <div><p className="eyebrow">EDIT DRIVER</p><h2>Sửa thông tin tài xế</h2></div>
+                <button className="close-button" type="button" onClick={() => setEditingDriver(null)} aria-label="Đóng">×</button>
+              </div>
+              <label>Họ tên<input value={editingDriver.full_name} onChange={(event) => setEditingDriver((driver) => driver ? { ...driver, full_name: event.target.value } : driver)} required /></label>
+              <label>Email<input type="email" value={editingDriver.email} onChange={(event) => setEditingDriver((driver) => driver ? { ...driver, email: event.target.value } : driver)} required /></label>
+              <label>Số điện thoại<input value={editingDriver.phone ?? ''} onChange={(event) => setEditingDriver((driver) => driver ? { ...driver, phone: event.target.value || null } : driver)} /></label>
+              <button className="primary-button" type="submit">Lưu thay đổi</button>
+            </form>
+          </div>
+        )}
         {lotFormOpen && (
           <div className="modal-backdrop" role="presentation">
             <form className="booking-modal" onSubmit={submitLot}>
@@ -197,59 +587,63 @@ function App() {
               <label>Địa chỉ<input value={lotAddress} onChange={(event) => setLotAddress(event.target.value)} required /></label>
               <label>Khu vực<select value={lotDistrict} onChange={(event) => setLotDistrict(event.target.value)}><option>Hai Chau</option><option>Thanh Khe</option><option>Son Tra</option><option>Ngu Hanh Son</option><option>Lien Chieu</option><option>Cam Le</option><option>Hoa Vang</option></select></label>
               <label>Tổng số chỗ<input type="number" min="1" value={lotSlots} onChange={(event) => setLotSlots(event.target.value)} required /></label>
-              <button className="primary-button" type="submit">Gửi đăng ký</button>
+              <LocationPicker value={lotPosition} onChange={setLotPosition} />
+              <button className="primary-button" type="submit" disabled={!lotPosition}>Gửi đăng ký</button>
             </form>
           </div>
         )}
-        <section className="parking-heading">
-          <div>
-            <p className="eyebrow">TÌM BÃI THEO KHU VỰC</p>
-            <h1>Chọn bãi đỗ<br />gần bạn.</h1>
-          </div>
-          <label className="district-filter">
-            Khu vực
-            <select value={district} onChange={(event) => setDistrict(event.target.value)}>
-              <option value="">Tất cả khu vực</option>
-              <option value="Hai Chau">Hải Châu</option>
-              <option value="Thanh Khe">Thanh Khê</option>
-              <option value="Son Tra">Sơn Trà</option>
-              <option value="Ngu Hanh Son">Ngũ Hành Sơn</option>
-              <option value="Lien Chieu">Liên Chiểu</option>
-              <option value="Cam Le">Cẩm Lệ</option>
-              <option value="Hoa Vang">Hòa Vang</option>
-            </select>
-          </label>
-        </section>
-        {parkingLoading && <p className="state-message">Đang tìm bãi đỗ...</p>}
-        {parkingError && <p className="error-message">{parkingError}</p>}
-        {!parkingLoading && !parkingError && parkingLots.length === 0 && (
-          <p className="state-message">Chưa có bãi đã duyệt trong khu vực này.</p>
-        )}
-        <section className="parking-grid">
-          {parkingLots.map((lot) => {
-            const mapQuery = lot.latitude !== null && lot.longitude !== null
-              ? `${lot.latitude},${lot.longitude}`
-              : encodeURIComponent(lot.address)
-            return (
-              <article className="parking-card" key={lot.id}>
-                <div className="card-topline"><span>{lot.district ?? 'Đà Nẵng'}</span><span className="available-dot" /></div>
-                <h2>{lot.name}</h2>
-                <p className="lot-address">{lot.address}</p>
-                <div className="lot-meta">
-                  <strong>{lot.available_slots}</strong> / {lot.total_slots} chỗ trống
-                </div>
-                <div className="card-actions">
-                  <a className="map-link" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">
-                    Mở Google Maps <span aria-hidden="true">↗</span>
-                  </a>
-                  {user.role === 'DRIVER' && lot.available_slots > 0 && (
-                    <button className="book-button" type="button" onClick={() => openBooking(lot)}>Đặt chỗ</button>
-                  )}
-                </div>
-              </article>
-            )
-          })}
-        </section>
+        {user.role === 'DRIVER' && <>
+          <section className="parking-heading">
+            <div>
+              <p className="eyebrow">TÌM BÃI THEO KHU VỰC</p>
+              <h1>Chọn bãi đỗ<br />gần bạn.</h1>
+            </div>
+            <label className="district-filter">
+              Khu vực
+              <select value={district} onChange={(event) => setDistrict(event.target.value)}>
+                <option value="">Tất cả khu vực</option>
+                <option value="Hai Chau">Hải Châu</option>
+                <option value="Thanh Khe">Thanh Khê</option>
+                <option value="Son Tra">Sơn Trà</option>
+                <option value="Ngu Hanh Son">Ngũ Hành Sơn</option>
+                <option value="Lien Chieu">Liên Chiểu</option>
+                <option value="Cam Le">Cẩm Lệ</option>
+                <option value="Hoa Vang">Hòa Vang</option>
+              </select>
+            </label>
+          </section>
+          {parkingLoading && <p className="state-message">Đang tìm bãi đỗ...</p>}
+          {parkingError && <p className="error-message">{parkingError}</p>}
+          {!parkingLoading && !parkingError && parkingLots.length === 0 && (
+            <p className="state-message">Chưa có bãi đã duyệt trong khu vực này.</p>
+          )}
+          <ParkingMap lots={parkingLots} onBook={openBooking} />
+          <section className="parking-grid">
+            {parkingLots.map((lot) => {
+              const mapQuery = lot.latitude !== null && lot.longitude !== null
+                ? `${lot.latitude},${lot.longitude}`
+                : encodeURIComponent(lot.address)
+              return (
+                <article className="parking-card" key={lot.id}>
+                  <div className="card-topline"><span>{lot.district ?? 'Đà Nẵng'}</span><span className="available-dot" /></div>
+                  <h2>{lot.name}</h2>
+                  <p className="lot-address">{lot.address}</p>
+                  <div className="lot-meta">
+                    <strong>{lot.available_slots}</strong> / {lot.total_slots} chỗ trống
+                  </div>
+                  <div className="card-actions">
+                    <a className="map-link" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">
+                      Mở Google Maps <span aria-hidden="true">↗</span>
+                    </a>
+                    {lot.available_slots > 0 && (
+                      <button className="book-button" type="button" onClick={() => openBooking(lot)}>Đặt chỗ</button>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
+          </section>
+        </>}
         {user.role === 'DRIVER' && (
           <section className="history-section">
             <div className="section-heading">
@@ -298,14 +692,6 @@ function App() {
                 <button className="close-button" type="button" onClick={() => setSelectedLot(null)} aria-label="Đóng">×</button>
               </div>
               <label>
-                Bắt đầu
-                <input type="datetime-local" value={startTime} onChange={(event) => setStartTime(event.target.value)} required />
-              </label>
-              <label>
-                Kết thúc
-                <input type="datetime-local" value={endTime} onChange={(event) => setEndTime(event.target.value)} required />
-              </label>
-              <label>
                 Biển số xe
                 <input value={licensePlate} onChange={(event) => setLicensePlate(event.target.value)} placeholder="30A-12345" required />
               </label>
@@ -313,10 +699,33 @@ function App() {
                 Số điện thoại check-in
                 <input value={guestPhone} onChange={(event) => setGuestPhone(event.target.value)} placeholder="0900000000" required />
               </label>
-              <p className="booking-note">Chỗ được giữ trong 15 phút. Mã đặt chỗ sẽ gửi qua email.</p>
+              <p className="booking-note">Phí được tính từ lúc đặt chỗ đến khi checkout, tối thiểu 1 giờ. Chỗ được giữ trong 15 phút.</p>
               <button className="primary-button" type="submit" disabled={booking}>
                 {booking ? 'Đang đặt chỗ...' : 'Xác nhận đặt chỗ'}
               </button>
+            </form>
+          </div>
+        )}
+
+        {checkoutReservationId !== null && (
+          <div className="modal-backdrop" role="presentation">
+            <form className="booking-modal" onSubmit={submitCheckout}>
+              <div className="modal-heading">
+                <div>
+                  <p className="eyebrow">CHECKOUT</p>
+                  <h2>Thanh toán xe</h2>
+                </div>
+                <button className="close-button" type="button" onClick={() => { setCheckoutReservationId(null); setCheckoutQuote(null) }} aria-label="Đóng">×</button>
+              </div>
+              <p className="payment-amount">Số tiền cần thu: <strong>{checkoutQuote === null ? 'Đang tính...' : `${checkoutQuote.toLocaleString('vi-VN')} đ`}</strong></p>
+              <label>
+                Phương thức thanh toán
+                <select value={checkoutMethod} onChange={(event) => setCheckoutMethod(event.target.value as 'CASH' | 'BANK_TRANSFER')}>
+                  <option value="CASH">Tiền mặt</option>
+                  <option value="BANK_TRANSFER">Chuyển khoản</option>
+                </select>
+              </label>
+              <button className="primary-button" type="submit" disabled={checkoutQuote === null}>Xác nhận đã nhận tiền</button>
             </form>
           </div>
         )}
@@ -332,7 +741,7 @@ function App() {
         <p className="eyebrow">DA NANG · SMART PARKING</p>
         <h1>Đỗ xe nhẹ nhàng hơn.</h1>
         <p className="intro-copy">
-          Tìm bãi theo khu vực, giữ chỗ trước và đến đúng nơi mà không phải vòng xe tìm chỗ.
+          Tìm bãi, giữ chỗ trước và đến đúng nơi mà không phải vòng xe tìm chỗ.
         </p>
         <div className="city-line">
           <span className="signal-dot" />
