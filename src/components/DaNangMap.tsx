@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L, { type LatLngBoundsExpression, type LatLngTuple } from 'leaflet'
 import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import MarkerClusterGroup from 'react-leaflet-cluster'
 import 'leaflet/dist/leaflet.css'
+import 'leaflet.markercluster/dist/MarkerCluster.css'
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import type { ParkingLot } from '../api/client'
 
 const MAP_BOUNDS: LatLngBoundsExpression = [[15.63, 107.62], [16.47, 108.63]]
@@ -23,7 +26,32 @@ const mapProps = {
 }
 
 function Tiles() {
-  return <TileLayer attribution="&copy; OpenStreetMap" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
+  const [provider, setProvider] = useState<'esri' | 'osm'>('esri')
+  const fallbackStarted = useRef(false)
+  const useFallback = () => {
+    if (fallbackStarted.current) return
+    fallbackStarted.current = true
+    setProvider('osm')
+  }
+
+  if (provider === 'osm') {
+    return (
+      <TileLayer
+        key="osm"
+        attribution="&copy; OpenStreetMap contributors"
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
+    )
+  }
+
+  return (
+    <TileLayer
+      key="esri"
+      attribution="Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community"
+      url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+      eventHandlers={{ tileerror: useFallback }}
+    />
+  )
 }
 
 function FlyTo({ position }: { position: LatLngTuple | null }) {
@@ -68,16 +96,18 @@ export function ParkingMap({ lots, onBook }: { lots: ParkingLot[]; onBook: (lot:
         <Tiles />
         <FlyTo position={myPosition} />
         {myPosition && <CircleMarker center={myPosition} radius={9} pathOptions={{ color: '#1d4ed8', fillColor: '#3b82f6', fillOpacity: 0.9 }}><Popup>Vị trí của bạn</Popup></CircleMarker>}
-        {mappedLots.map((lot) => (
-          <Marker key={lot.id} position={[lot.latitude as number, lot.longitude as number]} icon={redMarker}>
-            <Popup>
-              <strong>{lot.name}</strong><br />
-              {lot.address}<br />
-              {lot.available_slots}/{lot.total_slots} chỗ trống<br />
-              {lot.available_slots > 0 && <button className="book-button" type="button" onClick={() => onBook(lot)}>Đặt chỗ</button>}
-            </Popup>
-          </Marker>
-        ))}
+        <MarkerClusterGroup chunkedLoading showCoverageOnHover={false} maxClusterRadius={55}>
+          {mappedLots.map((lot) => (
+            <Marker key={lot.id} position={[lot.latitude as number, lot.longitude as number]} icon={redMarker}>
+              <Popup>
+                <strong>{lot.name}</strong><br />
+                {lot.address}<br />
+                {lot.available_slots}/{lot.total_slots} chỗ trống<br />
+                {lot.available_slots > 0 && <button className="book-button" type="button" onClick={() => onBook(lot)}>Đặt chỗ</button>}
+              </Popup>
+            </Marker>
+          ))}
+        </MarkerClusterGroup>
       </MapContainer>
     </section>
   )

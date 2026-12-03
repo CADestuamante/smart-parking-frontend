@@ -3,12 +3,12 @@
 :root {
   font-family: 'DM Sans', sans-serif;
   color: #18333a;
-  background: #edf3ef;
+  background: #9DB794;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; min-width: 320px; background: #9DB794; font-size: 15px; line-height: 1.5; }
 button, input { font: inherit; }

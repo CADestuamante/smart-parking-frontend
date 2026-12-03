@@ -33,14 +33,29 @@ export type ParkingLot = {
   longitude: number | null
   total_slots: number
   available_slots: number
+  hourly_rate: number
   status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  is_banned: boolean
+  is_operational: boolean
   owner_id: number | null
+  created_at: string
+}
+
+export type ParkingLotManagerRequest = {
+  id: number
+  parking_lot_id: number
+  parking_lot_name: string
+  manager_name: string
+  request_type: 'BAN_APPEAL' | 'REVIEW_REMINDER'
+  message: string | null
+  status: 'OPEN' | 'RESOLVED'
   created_at: string
 }
 
 export type Reservation = {
   id: number
   parking_lot_id: number
+  parking_lot_name: string
   user_id: number | null
   start_time: string
   end_time: string
@@ -51,6 +66,19 @@ export type Reservation = {
   status: 'HOLDING' | 'CHECKED_IN' | 'COMPLETED' | 'EXPIRED'
   total_price: number
   created_at: string
+}
+
+export type ReputationChange = {
+  id: number
+  reservation_id: number | null
+  points_delta: number
+  reason: string
+  created_at: string
+}
+
+export type DriverReputationHistory = {
+  reputation_score: number
+  entries: ReputationChange[]
 }
 
 export type Payment = {
@@ -126,6 +154,7 @@ export async function createParkingLot(input: {
   address: string
   district: string
   total_slots: number
+  hourly_rate: number
   latitude: number
   longitude: number
 }): Promise<ParkingLot> {
@@ -148,6 +177,16 @@ export async function updateParkingLot(lot: ParkingLot): Promise<ParkingLot> {
 
 export async function deleteParkingLot(lotId: number): Promise<void> {
   await api.delete(`/parking/lots/${lotId}`)
+}
+
+export async function setParkingLotBanned(lotId: number, isBanned: boolean): Promise<ParkingLot> {
+  const { data } = await api.put<ParkingLot>(`/parking/lots/${lotId}/ban`, { is_banned: isBanned })
+  return data
+}
+
+export async function setParkingLotOperational(lotId: number, isOperational: boolean): Promise<ParkingLot> {
+  const { data } = await api.put<ParkingLot>(`/parking/lots/${lotId}/operational`, { is_operational: isOperational })
+  return data
 }
 
 export async function getAdminDrivers(): Promise<User[]> {
@@ -176,6 +215,29 @@ export async function reviewParkingLot(lotId: number, approved: boolean): Promis
   const { data } = await api.put<ParkingLot>(`/parking/lots/${lotId}/${approved ? 'approve' : 'reject'}`)
   return data
 }
+
+export async function createParkingLotManagerRequest(
+  lotId: number,
+  requestType: ParkingLotManagerRequest['request_type'],
+  message?: string,
+): Promise<ParkingLotManagerRequest> {
+  const { data } = await api.post<ParkingLotManagerRequest>(`/parking/lots/${lotId}/requests`, {
+    request_type: requestType,
+    message,
+  })
+  return data
+}
+
+export async function getParkingLotManagerRequests(): Promise<ParkingLotManagerRequest[]> {
+  const { data } = await api.get<ParkingLotManagerRequest[]>('/parking/lots/requests')
+  return data
+}
+
+export async function resolveParkingLotManagerRequest(requestId: number): Promise<ParkingLotManagerRequest> {
+  const { data } = await api.put<ParkingLotManagerRequest>(`/parking/lots/requests/${requestId}/resolve`)
+  return data
+}
+
 
 export async function getParkingLots(district?: string): Promise<ParkingLot[]> {
   const { data } = await api.get<ParkingLot[]>('/parking/lots/', {
@@ -242,6 +304,11 @@ export async function getReservationPayment(reservationId: number): Promise<Paym
 
 export async function getMyReservations(): Promise<Reservation[]> {
   const { data } = await api.get<Reservation[]>('/reservations/me')
+  return data
+}
+
+export async function getDriverReputationHistory(): Promise<DriverReputationHistory> {
+  const { data } = await api.get<DriverReputationHistory>('/users/me/reputation-history')
   return data
 }
 
