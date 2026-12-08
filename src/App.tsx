@@ -5,6 +5,7 @@ import './App.css'
 import { LocationPicker, ParkingMap } from './components/DaNangMap'
 import { createParkingLotManagerRequest, getParkingLotManagerRequests, resolveParkingLotManagerRequest, type ParkingLotManagerRequest } from './api/client'
 import type { LatLngTuple } from 'leaflet'
+import { getRemainingSeconds, getReservationTime } from './reservationTime'
 
 const RESERVATION_STATUS_LABEL: Record<Reservation['status'], string> = {
   HOLDING: 'Đã đặt chỗ - chờ check-in',
@@ -13,22 +14,22 @@ const RESERVATION_STATUS_LABEL: Record<Reservation['status'], string> = {
   EXPIRED: 'Đã hết hạn',
 }
 
-function getReservationTime(value: string) {
+function getUtcTime(value: string) {
   const hasTimezone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
   return Date.parse(hasTimezone ? value : `${value}Z`)
 }
 
 function CheckInCountdown({ createdAt }: { createdAt: string }) {
-  const getRemainingSeconds = () => Math.max(0, Math.ceil((getReservationTime(createdAt) + 15 * 60 * 1000 - Date.now()) / 1000))
-  const [remainingSeconds, setRemainingSeconds] = useState(getRemainingSeconds)
+  const [remainingSeconds, setRemainingSeconds] = useState(() => getRemainingSeconds(createdAt, Date.now()))
 
   useEffect(() => {
-    const updateCountdown = () => setRemainingSeconds(getRemainingSeconds())
+    const updateCountdown = () => setRemainingSeconds(getRemainingSeconds(createdAt, Date.now()))
     updateCountdown()
     const intervalId = window.setInterval(updateCountdown, 1000)
     return () => window.clearInterval(intervalId)
   }, [createdAt])
 
+  if (!Number.isFinite(remainingSeconds)) return <p className="check-in-countdown expired-countdown">Không thể xác định thời gian giữ chỗ.</p>
   if (remainingSeconds === 0) return <p className="check-in-countdown expired-countdown">Đang cập nhật trạng thái đơn...</p>
   const minutes = Math.floor(remainingSeconds / 60).toString().padStart(2, '0')
   const seconds = (remainingSeconds % 60).toString().padStart(2, '0')
@@ -1020,7 +1021,7 @@ function App() {
                   <article className="reputation-entry" key={entry.id}>
                     <div>
                       <strong>{entry.reason}</strong>
-                      <span>{new Date(getReservationTime(entry.created_at)).toLocaleString('vi-VN')}{entry.reservation_id ? ` · Mã đơn ${entry.reservation_id}` : ''}</span>
+                      <span>{new Date(getUtcTime(entry.created_at)).toLocaleString('vi-VN')}{entry.reservation_id ? ` · Mã đơn ${entry.reservation_id}` : ''}</span>
                     </div>
                     <strong className={entry.points_delta > 0 ? 'points-gained' : 'points-deducted'}>
                       {entry.points_delta > 0 ? '+' : ''}{entry.points_delta} điểm
